@@ -35,8 +35,9 @@ function BookingForm({ cruise, onBack }) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [booked, setBooked] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (name === '') {
@@ -49,7 +50,25 @@ function BookingForm({ cruise, onBack }) {
     }
 
     setError('');
-    setBooked(true);
+    setSaving(true);
+
+    try {
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, cruiseId: cruise.id }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Booking failed');
+      }
+
+      setBooked(true);
+    } catch {
+      setError('We could not save your booking. Please try again.');
+    }
+
+    setSaving(false);
   }
 
   if (booked) {
@@ -70,7 +89,9 @@ function BookingForm({ cruise, onBack }) {
       <p>Email</p>
       <input value={email} onChange={(event) => setEmail(event.target.value)} />
       <p>{error}</p>
-      <button type="submit">Book now</button>
+      <button type="submit" disabled={saving}>
+        {saving ? 'Saving...' : 'Book now'}
+      </button>
       <button type="button" onClick={onBack}>
         Back
       </button>

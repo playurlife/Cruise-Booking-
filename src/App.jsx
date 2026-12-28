@@ -13,6 +13,7 @@ export default function App() {
     return (
       <div>
         <h1>Choose your Cruise</h1>
+        <p>Practice project. No real bookings.</p>
         {cruises.map((cruise) => (
           <div key={cruise.id}>
             <h3>{cruise.name}</h3>
@@ -62,6 +63,7 @@ function BookingForm({ cruise, onBack }) {
   return (
     <form onSubmit={handleSubmit}>
       <h1>Book {cruise.name}</h1>
+      <p>Practice project. No real bookings.</p>
       <p>Total: ₹{cruise.price}</p>
       <p>Name</p>
       <input value={name} onChange={(event) => setName(event.target.value)} />

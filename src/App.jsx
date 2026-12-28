@@ -12,7 +12,7 @@ export default function App() {
   if (selected === null) {
     return (
       <div>
-        <h1>Cruises</h1>
+        <h1>Choose your Cruise</h1>
         {cruises.map((cruise) => (
           <div key={cruise.id}>
             <h3>{cruise.name}</h3>

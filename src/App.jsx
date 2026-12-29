@@ -9,6 +9,18 @@ const cruises = [
 export default function App() {
   const [selected, setSelected] = useState(null);
   const [hold, setHold] = useState(null);
+  
+  async function goBack() {
+    try {
+      await fetch('/api/release', {
+        method: 'POST',
+        body: JSON.stringify({ cabinId: hold.id, holdCode: hold.hold_code }),
+      });
+    } catch {
+      // The hold will end by itself after 10 minutes.
+    }
+    setHold(null);
+  }
 
   if (selected === null) {
     return (
@@ -39,7 +51,7 @@ export default function App() {
   }
 
   return (
-    <BookingForm cruise={selected} hold={hold} onBack={() => setHold(null)} />
+    <BookingForm cruise={selected} hold={hold} onBack={goBack} />
   );
 }
 

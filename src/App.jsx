@@ -8,7 +8,7 @@ const cruises = [
 
 export default function App() {
   const [selected, setSelected] = useState(null);
-  const [ready, setReady] = useState(false);
+  const [hold, setHold] = useState(null);
 
   if (selected === null) {
     return (
@@ -28,22 +28,23 @@ export default function App() {
     );
   }
 
-  if (!ready) {
+  if (hold === null) {
     return (
       <CabinList
         cruise={selected}
-        onContinue={() => setReady(true)}
+        onHold={setHold}
         onBack={() => setSelected(null)}
       />
     );
   }
 
-  return <BookingForm cruise={selected} onBack={() => setReady(false)} />;
+  return (
+    <BookingForm cruise={selected} hold={hold} onBack={() => setHold(null)} />
+  );
 }
 
-function CabinList({ cruise, onContinue, onBack }) {
+function CabinList({ cruise, onHold, onBack }) {
   const [cabins, setCabins] = useState(null);
-  const [hold, setHold] = useState(null);
   const [message, setMessage] = useState('');
 
   async function loadCabins() {
@@ -77,28 +78,10 @@ function CabinList({ cruise, onContinue, onBack }) {
         return;
       }
 
-      setHold(result);
+      onHold(result);
     } catch {
       setMessage('We could not hold this cabin. Please try again.');
     }
-  }
-
-  if (hold !== null) {
-    const time = new Date(hold.held_until).toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    return (
-      <div>
-        <h1>{cruise.name}</h1>
-        <p>
-          Cabin {hold.id} is held for you until {time}.
-        </p>
-        <p>Your price is locked at ₹{hold.price}.</p>
-        <button onClick={onContinue}>Continue</button>
-      </div>
-    );
   }
 
   return (
@@ -126,11 +109,11 @@ function CabinList({ cruise, onContinue, onBack }) {
   );
 }
 
-function BookingForm({ cruise, onBack }) {
+function BookingForm({ cruise, hold, onBack }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
-  const [booked, setBooked] = useState(false);
+  const [bookingId, setBookingId] = useState(null);
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(event) {
@@ -152,14 +135,23 @@ function BookingForm({ cruise, onBack }) {
       const response = await fetch('/api/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, cruiseId: cruise.id }),
+        body: JSON.stringify({
+          name,
+          email,
+          cabinId: hold.id,
+          holdCode: hold.hold_code,
+        }),
       });
 
-      if (!response.ok) {
-        throw new Error('Booking failed');
-      }
+      const result = await response.json();
 
-      setBooked(true);
+      if (response.status === 409) {
+        setError('Your hold has ended. Please go back and choose a cabin again.');
+      } else if (!response.ok) {
+        throw new Error('Booking failed');
+      } else {
+        setBookingId(result.id);
+      }
     } catch {
       setError('We could not save your booking. Please try again.');
     }
@@ -167,19 +159,33 @@ function BookingForm({ cruise, onBack }) {
     setSaving(false);
   }
 
-  if (booked) {
+  if (bookingId !== null) {
     return (
-      <h2>
-        Thank you, {name}. {cruise.name} is booked!
-      </h2>
+      <div>
+        <h1>You are booked!</h1>
+        <p>
+          Thank you, {name}. Your booking number is {bookingId}.
+        </p>
+        <p>
+          {cruise.name}, cabin {hold.id}, ₹{hold.price}
+        </p>
+      </div>
     );
   }
+
+  const time = new Date(hold.held_until).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
   return (
     <form onSubmit={handleSubmit}>
       <h1>Book {cruise.name}</h1>
       <p>Practice project. No real bookings.</p>
-      <p>Total: ₹{cruise.price}</p>
+      <p>
+        Cabin {hold.id} is held for you until {time}.
+      </p>
+      <p>Your price is locked at ₹{hold.price}.</p>
       <p>Name</p>
       <input value={name} onChange={(event) => setName(event.target.value)} />
       <p>Email</p>

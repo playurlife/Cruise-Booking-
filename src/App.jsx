@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const cruises = [
   { id: 1, name: 'Lakshadweep', nights: 4, price: 38500 },
@@ -8,6 +8,7 @@ const cruises = [
 
 export default function App() {
   const [selected, setSelected] = useState(null);
+  const [ready, setReady] = useState(false);
 
   if (selected === null) {
     return (
@@ -18,7 +19,7 @@ export default function App() {
           <div key={cruise.id}>
             <h3>{cruise.name}</h3>
             <p>
-              {cruise.nights} nights, ₹{cruise.price}
+              {cruise.nights} nights, from ₹{cruise.price}
             </p>
             <button onClick={() => setSelected(cruise)}>Choose</button>
           </div>
@@ -27,7 +28,102 @@ export default function App() {
     );
   }
 
-  return <BookingForm cruise={selected} onBack={() => setSelected(null)} />;
+  if (!ready) {
+    return (
+      <CabinList
+        cruise={selected}
+        onContinue={() => setReady(true)}
+        onBack={() => setSelected(null)}
+      />
+    );
+  }
+
+  return <BookingForm cruise={selected} onBack={() => setReady(false)} />;
+}
+
+function CabinList({ cruise, onContinue, onBack }) {
+  const [cabins, setCabins] = useState(null);
+  const [hold, setHold] = useState(null);
+  const [message, setMessage] = useState('');
+
+  async function loadCabins() {
+    try {
+      const response = await fetch(`/api/cabins?cruise=${cruise.id}`);
+      if (!response.ok) {
+        throw new Error('Loading failed');
+      }
+      setCabins(await response.json());
+    } catch {
+      setMessage('We could not load the cabins. Please try again.');
+    }
+  }
+
+  useEffect(() => {
+    loadCabins();
+  }, []);
+
+  async function chooseCabin(cabinId) {
+    setMessage('');
+    try {
+      const response = await fetch('/api/holds', {
+        method: 'POST',
+        body: JSON.stringify({ cabinId }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setMessage(`Sorry. ${result.error}.`);
+        loadCabins();
+        return;
+      }
+
+      setHold(result);
+    } catch {
+      setMessage('We could not hold this cabin. Please try again.');
+    }
+  }
+
+  if (hold !== null) {
+    const time = new Date(hold.held_until).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    return (
+      <div>
+        <h1>{cruise.name}</h1>
+        <p>
+          Cabin {hold.id} is held for you until {time}.
+        </p>
+        <p>Your price is locked at ₹{hold.price}.</p>
+        <button onClick={onContinue}>Continue</button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h1>{cruise.name}</h1>
+      <p>Choose your cabin</p>
+      <p>{message}</p>
+      {cabins === null && message === '' && <p>Loading cabins...</p>}
+      {cabins !== null &&
+        cabins.map((cabin) => (
+          <div key={cabin.id}>
+            <h3>
+              {cabin.type}, cabin {cabin.id}
+            </h3>
+            <p>₹{cabin.price}</p>
+            <button disabled={!cabin.free} onClick={() => chooseCabin(cabin.id)}>
+              {cabin.free ? 'Choose' : 'Not available'}
+            </button>
+          </div>
+        ))}
+      <p>
+        <button onClick={onBack}>Back</button>
+      </p>
+    </div>
+  );
 }
 
 function BookingForm({ cruise, onBack }) {

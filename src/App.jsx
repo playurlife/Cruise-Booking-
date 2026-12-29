@@ -6,10 +6,31 @@ const cruises = [
   { id: 3, name: 'Kochi sea break', nights: 2, price: 16500 },
 ];
 
+function readSavedHold() {
+  const text = localStorage.getItem('hold');
+  if (text === null) {
+    return null;
+  }
+
+  const saved = JSON.parse(text);
+  if (new Date(saved.hold.held_until) < new Date()) {
+    localStorage.removeItem('hold');
+    return null;
+  }
+
+  return saved;
+}
+
 export default function App() {
-  const [selected, setSelected] = useState(null);
-  const [hold, setHold] = useState(null);
-  
+  const saved = readSavedHold();
+  const [selected, setSelected] = useState(saved ? saved.cruise : null);
+  const [hold, setHold] = useState(saved ? saved.hold : null);
+
+  function keepHold(newHold) {
+    localStorage.setItem('hold', JSON.stringify({ cruise: selected, hold: newHold }));
+    setHold(newHold);
+  }
+
   async function goBack() {
     try {
       await fetch('/api/release', {
@@ -19,6 +40,7 @@ export default function App() {
     } catch {
       // The hold will end by itself after 10 minutes.
     }
+    localStorage.removeItem('hold');
     setHold(null);
   }
 
@@ -44,7 +66,7 @@ export default function App() {
     return (
       <CabinList
         cruise={selected}
-        onHold={setHold}
+        onHold={keepHold}
         onBack={() => setSelected(null)}
       />
     );
@@ -54,7 +76,7 @@ export default function App() {
     <BookingForm cruise={selected} hold={hold} onBack={goBack} />
   );
 }
-
+ 
 function CabinList({ cruise, onHold, onBack }) {
   const [cabins, setCabins] = useState(null);
   const [message, setMessage] = useState('');
@@ -162,6 +184,7 @@ function BookingForm({ cruise, hold, onBack }) {
       } else if (!response.ok) {
         throw new Error('Booking failed');
       } else {
+        localStorage.removeItem('hold');
         setBookingId(result.id);
       }
     } catch {
